@@ -1,0 +1,224 @@
+/* Dussets — capa de movimiento (tokens CSS, revelaciones, tarjetas, marquesinas, microinteracciones).
+   Los mismos números que src/lib/motion/tokens.ts. Solo transform, opacity y clip-path. */
+
+:root {
+  --m-micro: 180ms;
+  --m-hover: 280ms;
+  --m-comp: 420ms;
+  --m-reveal: 800ms;
+  --m-ease: cubic-bezier(.2, .8, .2, 1);
+  --m-ease-enter: cubic-bezier(.22, 1, .36, 1);
+  --m-ease-io: cubic-bezier(.65, 0, .35, 1);
+}
+
+@property --rv-y { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --rv-x { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --rv-s { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --rv-o { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --rv-clip { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@property --lift { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --rx { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --ry { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+/* ---------- Revelación por variables (no compite con transform) ---------- */
+[data-rv-scope] > *, [data-rv-item] {
+  translate: var(--rv-x) var(--rv-y);
+  scale: var(--rv-s);
+  opacity: var(--rv-o);
+}
+[data-rv-clip] { clip-path: inset(0 0 var(--rv-clip) 0 round var(--r-lg)); }
+
+/* Títulos con máscara por palabra */
+.rt-w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .12em; margin-bottom: -.12em; }
+.rt-i { display: inline-block; will-change: transform; }
+
+/* Línea decorativa que se dibuja bajo los títulos */
+.draw-line { display: block; height: 1px; width: 120px; margin-top: 4px; background: linear-gradient(90deg, var(--silver), transparent); transform-origin: left; }
+
+/* Brillo de sección que se mueve a otra velocidad (ParallaxLayer) */
+.section-glow {
+  position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(60% 50% at var(--gx, 80%) 20%, rgba(255,255,255,.06), transparent 70%);
+}
+
+/* ---------- Flotación ambiental ---------- */
+.float { display: inline-block; animation: float var(--fd, 7s) ease-in-out var(--fdl, 0s) infinite; }
+@keyframes float { 50% { transform: translate3d(0, var(--fy, -10px), 0) rotate(var(--fr, 0deg)); } }
+
+/* Pausa lo que está fuera de pantalla o con la pestaña oculta */
+[data-offscreen="true"] *, html[data-tab-hidden="true"] * { animation-play-state: paused !important; }
+
+/* ---------- Tarjetas con reflejo e inclinación (useSpotlight) ---------- */
+.fx-tilt {
+  transform: perspective(1100px) translate3d(0, var(--lift), 0) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: --lift var(--m-hover) var(--m-ease), border-color var(--m-hover), box-shadow var(--m-hover) var(--m-ease);
+  will-change: transform;
+}
+.fx-tilt:hover, .fx-tilt:focus-visible { --lift: -6px; }
+.fx-spot::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,.13), rgba(255,255,255,.04) 35%, transparent 60%);
+  opacity: 0; transition: opacity var(--m-hover) var(--m-ease);
+}
+.fx-spot[data-spot="on"]::before { opacity: 1; }
+.fx-spot[data-spot="on"] { border-color: #565656; box-shadow: 0 0 0 1px rgba(255,255,255,.05), 0 40px 80px -40px rgba(255,255,255,.28); }
+/* Iconografía que se desplaza con el cursor dentro de la tarjeta */
+.fx-shift { transform: translate3d(calc(var(--px, 0) * -18px), calc(var(--py, 0) * -14px), 0); }
+.fx-tilt .fx-shift { transition: none; }
+
+/* ---------- Botones: reflejo metálico, imán, press ---------- */
+.magnetic { display: inline-flex; will-change: transform; }
+.btn { position: relative; overflow: hidden; isolation: isolate; }
+.btn--primary::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.95) 48%, transparent 66%);
+  transform: translateX(-120%); transition: transform 0s;
+}
+.btn--primary:hover::after { transform: translateX(120%); transition: transform .8s var(--m-ease-io); }
+.btn--sheen::after { animation: btn-sheen 6s var(--m-ease-io) 2.4s infinite; }
+@keyframes btn-sheen { 0% { transform: translateX(-120%); } 22%, 100% { transform: translateX(120%); } }
+.btn .arrow { transition: transform var(--m-hover) var(--m-ease); }
+.btn:hover .arrow { transform: translateX(4px); }
+.btn:active { transform: translateY(0) scale(var(--press, .975)); }
+
+/* ---------- Marquesina infinita ---------- */
+.im { position: relative; overflow: hidden; }
+.im--auto, .im--still { -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+.im__track { display: flex; width: max-content; will-change: transform; }
+.im__group { display: flex; flex: none; }
+.im--still .im__track { width: auto; }
+.im--still .im__group { flex-wrap: wrap; flex: 1; }
+.im--manual { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-inline: var(--gut); }
+.im--manual::-webkit-scrollbar { display: none; }
+.im--manual .im__track { width: max-content; }
+.im--manual .im__group > * { scroll-snap-align: center; }
+
+/* Reseñas */
+.reviews .review { transition: --lift var(--m-hover) var(--m-ease), border-color var(--m-hover), box-shadow var(--m-hover); }
+.reviews .review:hover { --lift: -4px; }
+.reviews-rows { display: grid; gap: 20px; }
+
+/* Cinta de actividad bajo el hero */
+.ticker { position: relative; z-index: 2; border-block: 1px solid var(--line); background: var(--bg-deep); padding: 14px 0; }
+.ticker__inner { display: flex; align-items: center; gap: 16px; }
+.ticker__label { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--silver); padding-left: var(--gut); }
+.ticker .im { flex: 1; min-width: 0; }
+.tick-item {
+  display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px 0 6px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); font-size: 13.5px; white-space: nowrap; color: #d4d4d8;
+  animation: tick-in .7s var(--m-ease-enter) both;
+}
+.tick-item .avatar { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; }
+@keyframes tick-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+.live-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--ok); position: relative; }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid var(--ok); animation: live-ring 2.4s ease-out infinite; }
+@keyframes live-ring { from { transform: scale(1); opacity: .8; } to { transform: scale(2.6); opacity: 0; } }
+
+/* ---------- Catálogo ---------- */
+.pack { transition: --lift var(--m-hover) var(--m-ease), border-color var(--m-hover), box-shadow var(--m-comp) var(--m-ease); }
+.pack__art .float img { transition: transform .5s var(--m-ease); }
+.pack[aria-checked="true"] .pack__check { animation: check-pop var(--m-comp) var(--m-ease-enter); }
+@keyframes check-pop { 0% { transform: scale(.6); } 100% { transform: scale(1); } }
+.pack__state { transition: opacity var(--m-comp) var(--m-ease); }
+.pack[aria-disabled="true"] .pack__art img { transition: filter var(--m-comp) var(--m-ease); }
+.counter { font-variant-numeric: tabular-nums; }
+.price-flash { animation: price-flash .6s var(--m-ease); }
+@keyframes price-flash { 0% { color: #fff; text-shadow: 0 0 18px rgba(255,255,255,.55); } 100% { text-shadow: 0 0 0 transparent; } }
+.catalog-focus .packs { animation: catalog-focus 1s var(--m-ease); }
+@keyframes catalog-focus { 0% { opacity: .4; transform: translateY(14px); } 100% { opacity: 1; transform: none; } }
+
+/* ---------- Pagos ---------- */
+.pay-item { transition: translate var(--m-hover) var(--m-ease), scale var(--m-hover) var(--m-ease), border-color var(--m-hover), background-color var(--m-hover), box-shadow var(--m-hover); }
+.pay-item:hover { translate: 0 -3px; scale: 1.015; border-color: var(--line-strong); background: var(--surface-2); box-shadow: 0 20px 40px -24px rgba(255,255,255,.18); }
+.trust li { transition: background-color var(--m-hover); }
+
+/* ---------- Navegación ---------- */
+.nav { transition: background-color .35s var(--m-ease), border-color .35s, transform .35s var(--m-ease); }
+.nav[data-scrolled="true"] { transform: translateY(-6px); }
+.nav[data-scrolled="true"] .wrap { transform: translateY(3px); }
+.nav .wrap { transition: transform .35s var(--m-ease); }
+.nav__links li { position: relative; }
+.nav__pill { position: absolute; inset: 0; border-radius: 999px; background: rgba(255,255,255,.09); z-index: -1; }
+.nav__links a[aria-current="true"] { background: transparent; }
+.scroll-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; transform-origin: left; background: linear-gradient(90deg, #8d9094, #fff); }
+.nav__badge { animation: badge-pop var(--m-comp) var(--m-ease-enter); }
+@keyframes badge-pop { from { transform: scale(0); } }
+.cart-pop {
+  position: absolute; right: 0; top: calc(100% + 10px); width: 300px; padding: 18px; z-index: 60;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md);
+  box-shadow: 0 24px 48px -12px rgba(0,0,0,.8); display: grid; gap: 12px;
+}
+.cart-pop dl { margin: 0; display: grid; gap: 6px; font-size: 14px; }
+.cart-pop dl div { display: flex; justify-content: space-between; gap: 12px; }
+.cart-pop dt { color: var(--muted); }
+.cart-pop dd { margin: 0; font-weight: 500; }
+.cart-wrap { position: relative; }
+
+/* ---------- FAQ ---------- */
+.accordion details { transition: border-color var(--m-comp) var(--m-ease), background-color var(--m-comp) var(--m-ease); }
+.accordion summary { transition: color var(--m-hover); }
+.accordion details:not([open]) summary:hover { color: #fff; }
+.accordion details:not([open]):hover { border-color: var(--line-strong); }
+.accordion summary .chev { transition: transform var(--m-comp) var(--m-ease); }
+.accordion details::details-content { transition: block-size var(--m-comp) var(--m-ease), content-visibility var(--m-comp) allow-discrete; }
+.accordion details[open] .answer { animation: faq-in var(--m-comp) var(--m-ease) both; }
+@keyframes faq-in { from { opacity: 0; transform: translateY(-6px); } }
+
+/* ---------- Formularios y checkout ---------- */
+.choice { transition: border-color var(--m-hover), background-color var(--m-hover), box-shadow var(--m-hover), transform var(--m-micro); }
+.choice:active { transform: scale(.985); }
+.field input, .field select, .field textarea { transition: border-color var(--m-micro), box-shadow var(--m-micro); }
+.order-summary .total strong { display: inline-block; }
+
+/* ---------- Control de movimiento ---------- */
+.motion-hint, .motion-toggle {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: rgba(10,10,10,.75); color: #e4e4e7; font-size: 13px; font-weight: 500;
+  backdrop-filter: blur(8px); transition: border-color var(--m-hover), background-color var(--m-hover);
+}
+.motion-hint:hover, .motion-toggle:hover { border-color: var(--silver); }
+
+/* ---------- Movimiento reducido (preferencia del sistema o del usuario) ---------- */
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+  animation-duration: .001ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important;
+  transition-property: opacity, color, background-color, border-color !important; scroll-behavior: auto !important;
+}
+html[data-motion="reduced"] .fx-tilt { transform: none; }
+html[data-motion="reduced"] .hero__sheen, html[data-motion="reduced"] .live-dot::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion]) *, html:not([data-motion]) *::before, html:not([data-motion]) *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Ajustes por sección ---------- */
+@property --line-progress { syntax: "<number>"; inherits: true; initial-value: 1; }
+html[data-motion="full"] .steps::before { transition: none; transform: scaleX(var(--line-progress)); }
+@media (max-width: 899px) { html[data-motion="full"] .steps::before { transform: scaleY(var(--line-progress)); } }
+.step__num { will-change: transform; }
+
+.method-card__parallax { position: absolute; inset: -10% 0; }
+.method-card__shift { position: absolute; inset: 0; }
+.methods__grid > * { will-change: clip-path; }
+
+.price-swap { display: inline-block; animation: price-swap var(--m-comp) var(--m-ease); }
+@keyframes price-swap { from { opacity: 0; transform: translateY(8px); } }
+
+.tablist button { position: relative; isolation: isolate; }
+.tablist button[aria-selected="true"] { background: transparent; }
+.tab-pill { position: absolute; inset: 0; border-radius: 999px; background: var(--surface-3); z-index: -1; }
+.tabpanel:not([hidden]) > * { animation: panel-in var(--m-comp) var(--m-ease) both; }
+.tabpanel:not([hidden]) > *:nth-child(2) { animation-delay: 80ms; }
+@keyframes panel-in { from { opacity: 0; transform: translateX(14px); } }
+
+.nav__links li { z-index: 0; }
+.sheet { animation: none; }
+.footer .motion-toggle { margin-top: 12px; background: transparent; }
+
+/* ---------- Checkout y seguimiento ---------- */
+.step-in { animation: step-in .6s var(--m-ease-enter) both; animation-delay: calc(var(--i, 0) * 110ms); }
+@keyframes step-in { from { opacity: 0; transform: translateY(18px); } }
+.status-swap { animation: step-in .5s var(--m-ease-enter) both; }
+.tracker li { animation: step-in .5s var(--m-ease-enter) both; }
+.tracker li:nth-child(2) { animation-delay: 80ms; } .tracker li:nth-child(3) { animation-delay: 160ms; }
+.tracker li:nth-child(4) { animation-delay: 240ms; } .tracker li:nth-child(5) { animation-delay: 320ms; }
+.tracker__dot { transition: background-color var(--m-comp), border-color var(--m-comp), box-shadow var(--m-comp); }
+.tracker li::before { transition: background-color var(--m-reveal); }

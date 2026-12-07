@@ -1,0 +1,187 @@
+// Esquema objetivo para producción (PostgreSQL). La demo usa src/server/store.ts (archivo JSON)
+// con la misma forma de datos; migrar es reemplazar readDb/mutateDb por consultas Prisma.
+// No está instalado todavía: `npm i -D prisma && npm i @prisma/client`, luego `npx prisma migrate dev`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  CREATED
+  AWAITING_PAYMENT
+  PAYMENT_REVIEW
+  PAID
+  PROCESSING
+  COMPLETED
+  CANCELLED
+  REFUNDED
+  FAILED
+}
+
+enum Role {
+  CUSTOMER
+  SUPPORT
+  ADMIN
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String?  @unique
+  role      Role     @default(CUSTOMER)
+  createdAt DateTime @default(now())
+  orders    Order[]
+}
+
+model Country {
+  code       String          @id // CO, MX, PE, AR, BR, GL
+  name       String
+  currencies Currency[]
+  prices     RegionalPrice[]
+}
+
+model Currency {
+  code      String    @id // COP, MXN, PEN, ARS, BRL, USD, USDT
+  exponent  Int
+  countries Country[]
+}
+
+model DeliveryMethod {
+  id      String          @id // group, gamepass
+  name    String
+  timing  String
+  enabled Boolean         @default(true)
+  prices  RegionalPrice[]
+}
+
+model Product {
+  id     String          @id @default(cuid())
+  amount Int             @unique // Robux
+  prices RegionalPrice[]
+}
+
+model RegionalPrice {
+  id          String         @id @default(cuid())
+  product     Product        @relation(fields: [productId], references: [id])
+  productId   String
+  method      DeliveryMethod @relation(fields: [methodId], references: [id])
+  methodId    String
+  country     Country        @relation(fields: [countryCode], references: [code])
+  countryCode String
+  currency    String
+  priceMinor  BigInt // unidades mínimas enteras
+  available   Boolean        @default(false)
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([productId, methodId, currency])
+}
+
+model PaymentMethod {
+  id         String   @id // nequi, bancolombia, binance, paypal
+  name       String
+  countries  String[]
+  currencies String[]
+  live       Boolean  @default(false)
+  enabled    Boolean  @default(true)
+}
+
+model Order {
+  id             String               @id @default(cuid())
+  code           String               @unique
+  user           User?                @relation(fields: [userId], references: [id])
+  userId         String?
+  status         OrderStatus          @default(CREATED)
+  demo           Boolean              @default(true)
+  countryCode    String
+  currency       String
+  robloxUsername String
+  email          String?
+  idempotencyKey String               @unique
+  timingSnapshot String
+  totalMinor     BigInt
+  feesMinor      BigInt               @default(0)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  items          OrderItem[]
+  payments       Payment[]
+  history        OrderStatusHistory[]
+  review         Review?
+
+  @@index([status, updatedAt])
+}
+
+model OrderItem {
+  id         String @id @default(cuid())
+  order      Order  @relation(fields: [orderId], references: [id])
+  orderId    String
+  amount     Int
+  methodId   String
+  priceMinor BigInt // copia del precio al crear el pedido
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  order       Order    @relation(fields: [orderId], references: [id])
+  orderId     String
+  provider    String
+  providerRef String?  @unique // id del proveedor, para idempotencia de webhooks
+  amountMinor BigInt
+  currency    String
+  status      String
+  createdAt   DateTime @default(now())
+}
+
+model OrderStatusHistory {
+  id      String      @id @default(cuid())
+  order   Order       @relation(fields: [orderId], references: [id])
+  orderId String
+  status  OrderStatus
+  actor   String
+  note    String?
+  at      DateTime    @default(now())
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  order     Order?   @relation(fields: [orderId], references: [id])
+  orderId   String?  @unique
+  name      String
+  rating    Int
+  comment   String
+  status    String   @default("pending")
+  verified  Boolean  @default(false)
+  demo      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id     String   @id @default(cuid())
+  at     DateTime @default(now())
+  actor  String
+  action String
+  detail String
+}
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  orderCode String?
+  message   String
+  status    String   @default("open")
+  createdAt DateTime @default(now())
+}
+
+model SiteSetting {
+  key   String @id
+  value Json
+}
+
+model Faq {
+  id       String @id
+  question String
+  answer   String
+  position Int
+}

@@ -1,0 +1,92 @@
+// Datos iniciales del catálogo. Los precios de Colombia son los que entregó Dussets Store,
+// sin descuentos. El resto de países no tiene precio hasta que Dussets lo publique desde /admin:
+// no se inventan tasas de cambio.
+
+import type { CurrencyCode } from "./money.ts";
+
+export type CountryCode = "CO" | "MX" | "PE" | "AR" | "BR" | "GL";
+export type DeliveryMethodId = "group" | "gamepass";
+export type PaymentMethodId = "nequi" | "bancolombia" | "binance" | "paypal";
+
+export interface Country {
+  code: CountryCode;
+  name: string;
+  /** Monedas aceptadas; la primera es la que se muestra por defecto. */
+  currencies: CurrencyCode[];
+  flag: string;
+}
+
+export interface DeliveryMethod {
+  id: DeliveryMethodId;
+  name: string;
+  short: string;
+  /** Texto de plazo tal como lo entregó Dussets (referencia visual oficial). */
+  timing: string;
+  enabled: boolean;
+}
+
+export interface PaymentMethod {
+  id: PaymentMethodId;
+  name: string;
+  /** Países donde aparece. */
+  countries: CountryCode[];
+  currencies: CurrencyCode[];
+  /** true solo cuando existe contrato e integración real. Hoy todo es simulado. */
+  live: boolean;
+  enabled: boolean;
+}
+
+export interface RegionalPrice {
+  amount: number; // Robux
+  method: DeliveryMethodId;
+  currency: CurrencyCode;
+  priceMinor: number;
+  available: boolean;
+}
+
+export const PACKAGE_AMOUNTS = [200, 400, 500, 1000, 2000, 4000, 10000] as const;
+
+export const COUNTRIES: Country[] = [
+  { code: "CO", name: "Colombia", currencies: ["COP"], flag: "co" },
+  { code: "MX", name: "México", currencies: ["MXN"], flag: "mx" },
+  { code: "PE", name: "Perú", currencies: ["PEN"], flag: "pe" },
+  { code: "AR", name: "Argentina", currencies: ["ARS"], flag: "ar" },
+  { code: "BR", name: "Brasil", currencies: ["BRL"], flag: "br" },
+  { code: "GL", name: "Global", currencies: ["USD", "USDT"], flag: "gl" },
+];
+
+export const DELIVERY_METHODS: DeliveryMethod[] = [
+  { id: "group", name: "Robux por Grupo", short: "Grupo", timing: "Entrega estimada: 14 a 15 días", enabled: true },
+  { id: "gamepass", name: "Robux por Gamepass", short: "Gamepass", timing: "Roblox los muestra como pendientes 5 días", enabled: true },
+];
+
+export const PAYMENT_METHODS: PaymentMethod[] = [
+  { id: "nequi", name: "Nequi", countries: ["CO"], currencies: ["COP"], live: false, enabled: true },
+  { id: "bancolombia", name: "Bancolombia", countries: ["CO"], currencies: ["COP"], live: false, enabled: true },
+  { id: "binance", name: "Binance", countries: ["CO", "MX", "PE", "AR", "BR", "GL"], currencies: ["USDT"], live: false, enabled: true },
+  { id: "paypal", name: "PayPal", countries: ["CO", "MX", "PE", "AR", "BR", "GL"], currencies: ["USD"], live: false, enabled: true },
+];
+
+const COP_GROUP: Record<number, number> = {
+  200: 5000, 400: 10000, 500: 12500, 1000: 25000, 2000: 50000, 4000: 100000, 10000: 250000,
+};
+const COP_GAMEPASS: Record<number, number> = {
+  200: 5400, 400: 10800, 500: 13500, 1000: 27000, 2000: 54000, 4000: 108000, 10000: 270000,
+};
+
+export function seedPrices(): RegionalPrice[] {
+  const out: RegionalPrice[] = [];
+  for (const amount of PACKAGE_AMOUNTS) {
+    out.push({ amount, method: "group", currency: "COP", priceMinor: COP_GROUP[amount]!, available: true });
+    out.push({ amount, method: "gamepass", currency: "COP", priceMinor: COP_GAMEPASS[amount]!, available: true });
+  }
+  return out;
+}
+
+/** Comisión del marketplace de Roblox sobre ventas de Gamepass (30 %), según la documentación pública de Roblox. */
+export const ROBLOX_MARKETPLACE_FEE_PERCENT = 30;
+
+/** Precio que debe tener el Gamepass para que, tras la comisión, lleguen `amount` Robux. */
+export function gamepassListPrice(amount: number): number {
+  return Math.ceil((amount * 100) / (100 - ROBLOX_MARKETPLACE_FEE_PERCENT));
+}
